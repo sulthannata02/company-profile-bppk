@@ -23,6 +23,11 @@ return Application::configure(basePath: dirname(__DIR__))
             SetLocale::class,
         ]);
 
+        // kecualikan endpoint login dari CSRF untuk simulasi brute-force
+        $middleware->validateCsrfTokens(except: [
+            'login',
+        ]);
+
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //
