@@ -43,6 +43,7 @@
                     <th>Nama Mitra</th>
                     <th>Website</th>
                     <th>Logo</th>
+                    <th>Dokumen Kerja Sama</th>
                     <th>Status</th>
                     <th>Urutan</th>
                     <th width="160">Aksi</th>
@@ -71,6 +72,16 @@
                         @if($partner->logo)
                         <img src="{{ asset('partner/'.$partner->logo) }}"
                             width="80">
+                        @endif
+                    </td>
+
+                    <td>
+                        @if($partner->cooperation_document)
+                        <a href="{{ route('admin.partner.document', $partner) }}">
+                            <i class="fa fa-file-arrow-down"></i> Unduh dokumen
+                        </a>
+                        @else
+                        <span class="text-muted">Belum ada</span>
                         @endif
                     </td>
 
@@ -115,7 +126,7 @@
                 @empty
 
                 <tr>
-                    <td colspan="6" class="text-center">
+                    <td colspan="7" class="text-center">
                         Belum ada data mitra
                     </td>
                 </tr>
@@ -183,6 +194,11 @@
                         name="logo"
                         class="form-control"
                         required>
+                </div>
+
+                <div class="form-group">
+                    <label>Dokumen Kerja Sama <small class="text-muted">(PDF, DOC, DOCX; maks. 10 MB)</small></label>
+                    <input type="file" name="cooperation_document" class="form-control-file" accept=".pdf,.doc,.docx">
                 </div>
 
                 <div class="form-group">
@@ -308,6 +324,13 @@
                 </div>
 
                 <div class="form-group">
+                    <label>Dokumen Kerja Sama <small class="text-muted">(PDF, DOC, DOCX; maks. 10 MB)</small></label>
+                    <div id="edit_document_current" class="mb-2"></div>
+                    <input type="file" name="cooperation_document" class="form-control-file" accept=".pdf,.doc,.docx">
+                    <small class="form-text text-muted">Unggah file baru untuk mengganti dokumen saat ini.</small>
+                </div>
+
+                <div class="form-group">
                     <label>Urutan</label>
 
                     <input type="number"
@@ -378,6 +401,13 @@
                         .show();
                 } else {
                     $('#edit_logo_preview').hide();
+                }
+
+                if (data.cooperation_document) {
+                    const documentUrl = `/admin/partner/${id}/document`;
+                    $('#edit_document_current').html(`<a href="${documentUrl}" target="_blank" rel="noopener"><i class="fa fa-file-arrow-down"></i> Lihat dokumen saat ini</a>`);
+                } else {
+                    $('#edit_document_current').html('<span class="text-muted">Belum ada dokumen</span>');
                 }
 
                 $('#formEdit')

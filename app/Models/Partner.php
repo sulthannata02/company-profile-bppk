@@ -9,6 +9,7 @@ class Partner extends Model
     protected $fillable = [
         'name',
         'logo',
+        'cooperation_document',
         'website',
         'address',
         'sort_order',
