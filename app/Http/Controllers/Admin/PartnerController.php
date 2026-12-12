@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Partner;
+use App\Models\PartnerCooperationDocument;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -12,24 +13,37 @@ class PartnerController extends Controller
 {
     public function index()
     {
-        $partners = Partner::orderBy('sort_order')->get();
+        $partners = Partner::with('cooperationDocuments')->orderBy('sort_order')->get();
 
         return view('admin.partner.index', compact('partners'));
     }
 
-    public function show(Partner $partner)
+    public function documents()
     {
-        return response()->json($partner);
+        $documents = PartnerCooperationDocument::with('partner')->latest()->get();
+
+        return view('admin.partner.documents', compact('documents'));
     }
 
-    public function downloadDocument(Partner $partner)
+    public function show(Partner $partner)
     {
-        abort_unless($partner->cooperation_document, 404);
+        return response()->json($partner->load('cooperationDocuments'));
+    }
 
-        $path = storage_path('app/partner-documents/' . basename($partner->cooperation_document));
+    public function downloadDocument(PartnerCooperationDocument $document)
+    {
+        $path = storage_path('app/partner-documents/' . basename($document->file_name));
         abort_unless(File::exists($path), 404);
 
-        return response()->download($path);
+        return response()->download($path, $document->original_name);
+    }
+
+    public function destroyDocument(PartnerCooperationDocument $document)
+    {
+        $this->deleteDocument($document->file_name);
+        $document->delete();
+
+        return redirect()->route('admin.partner.index')->with('success', 'Dokumen kerja sama berhasil dihapus');
     }
 
     public function store(Request $request)
@@ -37,7 +51,8 @@ class PartnerController extends Controller
         $request->validate([
             'name'       => 'required|string|max:255',
             'logo'       => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
-            'cooperation_document' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
+            'cooperation_documents' => 'nullable|array',
+            'cooperation_documents.*' => 'file|mimes:pdf,doc,docx|max:10240',
             'website'    => 'nullable|url',
             'address'    => 'required|string',
             'sort_order' => 'nullable|integer',
@@ -55,17 +70,16 @@ class PartnerController extends Controller
             );
         }
 
-        $documentName = $this->storeDocument($request);
-
-        Partner::create([
+        $partner = Partner::create([
             'name'       => $request->name,
             'logo'       => $logoName,
-            'cooperation_document' => $documentName,
             'website'    => $request->website,
             'address'    => $request->address,
             'sort_order' => $request->sort_order ?? 0,
             'is_active'  => $request->boolean('is_active'),
         ]);
+
+        $this->storeDocuments($request, $partner);
 
         return redirect()
             ->route('admin.partner.index')
@@ -77,7 +91,8 @@ class PartnerController extends Controller
         $request->validate([
             'name'       => 'required|string|max:255',
             'logo'       => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-            'cooperation_document' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
+            'cooperation_documents' => 'nullable|array',
+            'cooperation_documents.*' => 'file|mimes:pdf,doc,docx|max:10240',
             'website'    => 'nullable|url',
             'address'    => 'required|string',
             'sort_order' => 'nullable|integer',
@@ -85,7 +100,6 @@ class PartnerController extends Controller
         ]);
 
         $logoName = $partner->logo;
-        $documentName = $partner->cooperation_document;
 
         if ($request->hasFile('logo')) {
 
@@ -103,20 +117,16 @@ class PartnerController extends Controller
             );
         }
 
-        if ($request->hasFile('cooperation_document')) {
-            $documentName = $this->storeDocument($request);
-            $this->deleteDocument($partner->cooperation_document);
-        }
-
         $partner->update([
             'name'       => $request->name,
             'logo'       => $logoName,
-            'cooperation_document' => $documentName,
             'website'    => $request->website,
             'address'    => $request->address,
             'sort_order' => $request->sort_order ?? 0,
             'is_active'  => $request->boolean('is_active'),
         ]);
+
+        $this->storeDocuments($request, $partner);
 
         return redirect()
             ->route('admin.partner.index')
@@ -131,7 +141,9 @@ class PartnerController extends Controller
             File::delete($logoPath);
         }
 
-        $this->deleteDocument($partner->cooperation_document);
+        foreach ($partner->cooperationDocuments as $document) {
+            $this->deleteDocument($document->file_name);
+        }
 
         $partner->delete();
 
@@ -140,23 +152,24 @@ class PartnerController extends Controller
             ->with('success', 'Partner berhasil dihapus');
     }
 
-    private function storeDocument(Request $request): ?string
+    private function storeDocuments(Request $request, Partner $partner): void
     {
-        if (!$request->hasFile('cooperation_document')) {
-            return null;
-        }
-
-        $file = $request->file('cooperation_document');
-        $filename = Str::uuid() . '.' . $file->getClientOriginalExtension();
+        $files = $request->file('cooperation_documents', []);
         $directory = storage_path('app/partner-documents');
 
         if (!File::exists($directory)) {
             File::makeDirectory($directory, 0755, true);
         }
 
-        $file->move($directory, $filename);
-
-        return $filename;
+        foreach ($files as $file) {
+            $filename = Str::uuid() . '.' . $file->getClientOriginalExtension();
+            $originalName = $file->getClientOriginalName();
+            $file->move($directory, $filename);
+            $partner->cooperationDocuments()->create([
+                'file_name' => $filename,
+                'original_name' => $originalName,
+            ]);
+        }
     }
 
     private function deleteDocument(?string $filename): void

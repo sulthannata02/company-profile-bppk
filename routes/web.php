@@ -48,6 +48,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::resource('mobil', MobilController::class)->except(['create', 'edit']);
     Route::resource('blog', BlogController::class)->except(['create', 'edit']);
     Route::resource('partner', PartnerController::class)->except(['create', 'edit']);
-    Route::get('/partner/{partner}/document', [PartnerController::class, 'downloadDocument'])
+    Route::get('/partner-documents', [PartnerController::class, 'documents'])
+        ->name('partner.documents');
+    Route::get('/partner/document/{document}', [PartnerController::class, 'downloadDocument'])
         ->name('partner.document');
+    Route::delete('/partner/document/{document}', [PartnerController::class, 'destroyDocument'])
+        ->name('partner.document.destroy');
 });

@@ -85,10 +85,18 @@
             </li>
 
             <li class="nav-item">
-                <a class="nav-link {{ request()->routeIs('admin.partner.*') ? 'active' : '' }}"
+                <a class="nav-link {{ request()->routeIs('admin.partner.*') && !request()->routeIs('admin.partner.documents') ? 'active' : '' }}"
                     href="{{ route('admin.partner.index') }}">
                     <i class="fa-solid fa-handshake"></i>
                     <span>Data Mitra</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('admin.partner.documents') ? 'active' : '' }}"
+                    href="{{ route('admin.partner.documents') }}">
+                    <i class="fa-solid fa-file-contract"></i>
+                    <span>Dokumen Kerja Sama</span>
                 </a>
             </li>
 

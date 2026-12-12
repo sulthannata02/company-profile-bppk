@@ -76,10 +76,10 @@
                     </td>
 
                     <td>
-                        @if($partner->cooperation_document)
-                        <a href="{{ route('admin.partner.document', $partner) }}">
-                            <i class="fa fa-file-arrow-down"></i> Unduh dokumen
-                        </a>
+                        @if($partner->cooperationDocuments->isNotEmpty())
+                        @foreach($partner->cooperationDocuments as $document)
+                        <div><a href="{{ route('admin.partner.document', $document) }}"><i class="fa fa-file-arrow-down"></i> {{ $document->original_name }}</a></div>
+                        @endforeach
                         @else
                         <span class="text-muted">Belum ada</span>
                         @endif
@@ -198,7 +198,7 @@
 
                 <div class="form-group">
                     <label>Dokumen Kerja Sama <small class="text-muted">(PDF, DOC, DOCX; maks. 10 MB)</small></label>
-                    <input type="file" name="cooperation_document" class="form-control-file" accept=".pdf,.doc,.docx">
+                    <input type="file" name="cooperation_documents[]" class="form-control-file" accept=".pdf,.doc,.docx" multiple>
                 </div>
 
                 <div class="form-group">
@@ -326,8 +326,8 @@
                 <div class="form-group">
                     <label>Dokumen Kerja Sama <small class="text-muted">(PDF, DOC, DOCX; maks. 10 MB)</small></label>
                     <div id="edit_document_current" class="mb-2"></div>
-                    <input type="file" name="cooperation_document" class="form-control-file" accept=".pdf,.doc,.docx">
-                    <small class="form-text text-muted">Unggah file baru untuk mengganti dokumen saat ini.</small>
+                    <input type="file" name="cooperation_documents[]" class="form-control-file" accept=".pdf,.doc,.docx" multiple>
+                    <small class="form-text text-muted">Unggah dokumen tambahan. Dokumen lama tidak akan terganti.</small>
                 </div>
 
                 <div class="form-group">
@@ -403,11 +403,20 @@
                     $('#edit_logo_preview').hide();
                 }
 
-                if (data.cooperation_document) {
-                    const documentUrl = `/admin/partner/${id}/document`;
-                    $('#edit_document_current').html(`<a href="${documentUrl}" target="_blank" rel="noopener"><i class="fa fa-file-arrow-down"></i> Lihat dokumen saat ini</a>`);
+                const documentList = $('#edit_document_current').empty();
+                if (data.cooperation_documents && data.cooperation_documents.length) {
+                    data.cooperation_documents.forEach(document => {
+                        const row = $('<div class="d-flex align-items-center mb-1"></div>');
+                        const link = $('<a></a>').attr('href', `/admin/partner/document/${document.id}`).text(document.original_name);
+                        const removeForm = $('<form method="POST" class="ml-2"></form>').attr('action', `/admin/partner/document/${document.id}`);
+                        removeForm.append($('<input type="hidden" name="_token">').val('{{ csrf_token() }}'));
+                        removeForm.append('<input type="hidden" name="_method" value="DELETE">');
+                        removeForm.append('<button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm(\'Hapus dokumen ini?\')"><i class="fa fa-trash"></i></button>');
+                        row.append(link, removeForm);
+                        documentList.append(row);
+                    });
                 } else {
-                    $('#edit_document_current').html('<span class="text-muted">Belum ada dokumen</span>');
+                    documentList.text('Belum ada dokumen');
                 }
 
                 $('#formEdit')
